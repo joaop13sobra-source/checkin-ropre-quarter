@@ -117,7 +117,8 @@ class Deck:
     # -------------------------------------------------------------- 1. capa
     def capa(self):
         logo = self.asset(self.c.get('logo'), 'cliente-logo' + os.path.splitext(self.c.get('logo') or '.png')[1])
-        lg = f'<span class="eyebrow-logo"><img src="{logo}" alt="{esc(self.c["nome"])}"></span>' if logo else ''
+        fundo = f' style="background:{esc(self.c["logo_fundo"])}"' if self.c.get('logo_fundo') else ''  # logo clara pede fundo escuro
+        lg = f'<span class="eyebrow-logo"{fundo}><img src="{logo}" alt="{esc(self.c["nome"])}"></span>' if logo else ''
         self.slides.append(
             f'<section class="slide red active" data-title="{esc(self.c["nome"])}, check-in de quarter">'
             '<div class="sphere" style="width:430px;height:430px;right:-80px;top:-115px;opacity:.55"></div>'
@@ -135,7 +136,9 @@ class Deck:
             k.append(self.kpi(self.D.get('rotulo_faturamento', 'Faturamento (novas)'), brl(R['faturamento']),
                               f'{sgn(var(R["faturamento"], A.get("faturamento", 0)))} vs {self.QA} ({brl(A.get("faturamento", 0))})',
                               'g' if R['faturamento'] >= A.get('faturamento', 0) else 'r'))
-        if 'ticket' in R:
+        if not self.D.get('funil_ticket', True):  # false troca o ticket médio pelo CPL
+            k.append(self.kpi('CPL', brl(R['cpl'], 2), f'{sgn(var(R["cpl"], A["cpl"]))} vs {self.QA} ({brl(A["cpl"], 2)})', 'g' if R['cpl'] <= A['cpl'] else 'r'))
+        elif 'ticket' in R:
             k.append(self.kpi('Ticket médio', brl(R['ticket']), f'{sgn(var(R["ticket"], A.get("ticket", 0)))} vs {self.QA} ({brl(A.get("ticket", 0))})',
                               'g' if R['ticket'] >= A.get('ticket', 0) else 'r'))
         if 'margem' in R:
@@ -168,13 +171,15 @@ class Deck:
         self.sec('white vfill', f'Funil de vendas do {self.Q}', body)
 
     # -------------------------------------------------------------- 4. projetado x realizado
-    def proj_real(self):
-        R, P = self.R, self.P
+    def proj_real(self, R=None, P=None, rot=None, eyebrow='Resultados · Geral', titulo=None, abertura='O quarter fechou com', data_title='Projetado x Realizado', lede_fixo=None, extra=''):
+        R, P = R or self.R, P or self.P
+        rot = rot or f'{self.Q}'
+        tk = self.D.get('proj_real_ticket', True)  # false tira o ticket médio do slide
         def panel(titulo, x, grad, accent):
             ch = [('Investimento' if not accent else 'Verba de mídia', brl(x['investimento']), ' style="color:var(--v4-red)"')]
             ch.append(('Vendas', f(x['vendas']), ''))
             if 'faturamento' in x: ch.append(('Faturamento', brl(x['faturamento']), ''))
-            if 'ticket' in x: ch.append(('Ticket médio', brl(x['ticket']), ''))
+            if 'ticket' in x and tk: ch.append(('Ticket médio', brl(x['ticket']), ''))
             chips = ''.join(f'<div class="df-chip"><span class="cl">{a}</span><span class="cv{" accent" if accent and not st else " "}"{st}>{b}</span></div>' for a, b, st in ch)
             L = x['leads']; rows = ''
             for lab, v, rate, cl, cost in [('Leads', L, None, 'CPL', x['cpl']), ('MQL', x['mql'], x['lm'], 'C/MQL', x['cmql']),
@@ -188,17 +193,30 @@ class Deck:
             return f'<div class="df-panel"><h3>{titulo}</h3><div class="df-chips">{chips}</div>{rows}</div>'
         partes = [f'<strong>{pct(R["investimento"] / P["investimento"] * 100, 1)}</strong> da verba', f'<strong>{pct(R["leads"] / P["leads"] * 100, 1)}</strong> dos leads',
                   f'<strong>{pct(R["mql"] / P["mql"] * 100, 1)}</strong> dos MQL', f'<strong>{pct(R["sql"] / P["sql"] * 100, 1)}</strong> dos SQL']
-        lede = f'O quarter fechou com {", ".join(partes)} e <strong>{pct(R["vendas"] / P["vendas"] * 100, 1)}</strong> das vendas.'
+        lede = f'{abertura} {", ".join(partes)} e <strong>{pct(R["vendas"] / P["vendas"] * 100, 1)}</strong> das vendas.'
         if 'faturamento' in R and 'faturamento' in P:
             lede += f' O faturamento chegou a <strong>{pct(R["faturamento"] / P["faturamento"] * 100, 1)}</strong> da meta'
-            if 'ticket' in R and 'ticket' in P:
+            if 'ticket' in R and 'ticket' in P and tk:
                 lede += f', com ticket médio de {brl(R["ticket"])} contra {brl(P["ticket"])} projetado'
             lede += '.'
-        lede = self.D.get('textos', {}).get('proj_real_fecho', lede)
-        body = (self.eyebrow('Resultados · Geral') + self.h2(f'Projetado x Realizado · {self.Q} {self.ano}', 42, 18)
-                + f'<div class="fill"><div class="dual-funnel">{panel(f"{self.Q} · Realizado", R, "#d97706", False)}{panel(f"{self.Q} · Projetado (Breakeven)", P, "#059669", True)}</div>'
+        lede = lede_fixo or self.D.get('textos', {}).get('proj_real_fecho', lede)
+        body = (self.eyebrow(eyebrow) + self.h2(titulo or f'Projetado x Realizado · {self.Q} {self.ano}', 42, 18)
+                + f'<div class="fill"><div class="dual-funnel">{panel(f"{rot} · Realizado", R, "#d97706", False)}{panel(f"{rot} · Projetado (Breakeven)", P, "#059669", True)}</div>{extra}'
                 + f'<p class="lede" style="font-size:19px;margin-top:20px;max-width:1380px;line-height:1.45">{lede}</p></div>')
-        self.sec('vfill', 'Projetado x Realizado', body)
+        self.sec('vfill', data_title, body)
+
+    # -------------------------------------------------------------- mês em andamento (opcional, antes do funil do quarter)
+    def parcial(self, x):
+        # x: {rotulo, titulo, ate, realizado{}, projetado{}, lede?} — mesmo visual do Projetado x Realizado
+        R, P = self.funil(x['realizado']), self.funil(x['projetado'])
+        cards = ''
+        for lab, k in ((('Lead → MQL', 'lm'), ('MQL → SQL', 'ms'), ('SQL → Venda', 'sv')) if x.get('cards_taxas') else ()):  # opcional: cards de taxa realizado x projetado, em p.p.
+            r, pj = round(R[k] * 100, 2), round(P[k] * 100, 2)
+            cards += self.kpi(f'Taxa {lab}', pct(r), f'{sgn(r - pj, 2, " p.p.")} vs projetado ({pct(pj)})', 'g' if r >= pj else 'r')
+        extra = f'<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:16px">{cards}</div>' if cards else ''
+        self.proj_real(R, P, rot=x['rotulo'], extra=extra,
+                       eyebrow=x.get('eyebrow', f'Resultados · {x["rotulo"]} · mês em andamento'), titulo=x['titulo'],
+                       abertura=f'Até {x["ate"]}, o mês está com', data_title=x['titulo'], lede_fixo=x.get('lede'))
 
     # -------------------------------------------------------------- 5. onde o funil quebrou
     def gargalo(self):
@@ -214,12 +232,14 @@ class Deck:
                       (f'+{f(dl)} LEADS ACIMA' if good else f'FALTARAM {f(-dl)} LEADS ({sgn(var(R["leads"], P["leads"]))})'), good,
                       T.get('gargalo_leads', f'Verba investida: {pct(R["investimento"] / P["investimento"] * 100, 1)} do previsto.')))
         etapas = [('Lead → MQL', 'lm', 'MQL', R['leads'], 'leads'), ('MQL → SQL', 'ms', 'SQL', R['mql'], 'MQL reais'), ('SQL → Venda', 'sv', 'vendas', R['sql'], 'SQL reais')]
-        efeitos = sorted(etapas, key=lambda e: eff.get(e[0], 0))
-        rot_neg = ['GARGALO PRINCIPAL', 'SEGUNDA FRENTE', 'TERCEIRA FRENTE']; i_neg = 0
-        for lab, k, nome, base, basenome in efeitos:
+        # cards na ordem do funil (igual à ponte); o rótulo de gargalo segue o impacto na ponte
+        rot_neg = ['GARGALO PRINCIPAL', 'SEGUNDA FRENTE', 'TERCEIRA FRENTE']
+        negs = sorted((e for e in etapas if R[e[1]] < P[e[1]]), key=lambda e: eff.get(e[0], 0))
+        rank = {e[1]: rot_neg[i] for i, e in enumerate(negs)}
+        for lab, k, nome, base, basenome in etapas:
             r, p = R[k] * 100, P[k] * 100; d = r - p
             if d < 0:
-                rot = rot_neg[i_neg]; i_neg += 1; pill = f'FALTAM +{f(-d, 2)} p.p.'; ok = False
+                rot = rank[k]; pill = f'FALTAM +{f(-d, 2)} p.p.'; ok = False
                 extra = round(base * (p - r) / 100)
                 txt = f'Equivale a +{f(extra)} {nome} com os mesmos {f(base)} {basenome}.'
             else:
@@ -248,7 +268,7 @@ class Deck:
                      + (f'Do déficit de {f(dm)} MQL, {f(vol)} vieram de menos leads e {f(tx)} da taxa Lead → MQL abaixo da régua. ' if dm > 0 else '')
                      + (f'Para voltar à régua projetada faltam {" e ".join(falt)}.' if falt else 'Todas as taxas ficaram acima da régua.'))
         body = (self.eyebrow('Resultados · Diagnóstico de gargalo · realizado x projetado') + self.h2('Onde o funil quebrou e quanto precisamos melhorar')
-                + f'<div class="grid-4" style="margin-top:12px;gap:14px">{html_cards}</div>{ponte}' + self.callout(concl, 14))
+                + f'<div class="grid-4" style="margin-top:12px;gap:14px">{html_cards}</div>{ponte}' + (self.callout(concl, 14) if concl else ''))
         self.sec('white vfill', 'Onde o funil quebrou', body)
 
     # -------------------------------------------------------------- 6. breakeven realizado
@@ -261,7 +281,7 @@ class Deck:
         body = (self.eyebrow('Resultados · Geral · evolução mensal · Breakeven realizado') + self.h2(f'Breakeven realizado: {B.get("periodo_realizado", self.q["meses_extenso"])}')
                 + '<div style="display:flex;gap:46px;margin-top:10px;align-items:center;justify-content:space-between"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:14px">'
                 + calls + f'<div><a href="{link}" target="_blank" rel="noopener" style="display:inline-block;background:var(--v4-red);color:#fff;text-decoration:none;font:700 14px IBM Plex Sans,sans-serif;padding:12px 22px;border-radius:999px">Abrir planilha de Break-even realizado ↗</a></div>'
-                + self.note('Fonte: planilha de Break-even, aba de Realizado (investimento, leads, MQL, SQL e vendas do Growth Pack). Faixas vermelhas = taxas de conversão do funil; amarelas = metas.', 0)
+                + self.note('Fonte: planilha de Break-even, aba de Realizado (investimento, leads, MQL, SQL e vendas). Faixas vermelhas = taxas de conversão do funil; amarelas = metas.', 0)
                 + f'</div>{img}</div>')
         self.sec('white vfill', 'Breakeven realizado', body)
 
@@ -387,9 +407,9 @@ class Deck:
             ks.append(self.kpi('Cliques · CTR', big, f'{self.QA}: {f(ga["cliques"])} cliques' if ga.get('cliques') else ''))
         src = self.asset(g.get('print'), 'print-google-campanhas.png')
         logo = read('logo-google.svg.html')
-        body = (self.eyebrow(f'Google Ads · {self.Q} {self.ano} · Growth Pack') + f'<h2 style="margin-top:14px;max-width:1380px">{logo}Google Ads no quarter</h2>'
+        body = (self.eyebrow(f'Google Ads · {self.Q} {self.ano}') + f'<h2 style="margin-top:14px;max-width:1380px">{logo}Google Ads no quarter</h2>'
                 + f'<div style="margin-top:6px"><div class="fx-kpis" style="grid-template-columns:repeat({len(ks)},1fr)">{"".join(ks)}</div></div>'
-                + self.print_frame(src, f'Print do painel de campanhas do Google Ads, {self.Q} {self.ano}', f'Painel de campanhas do Google Ads, {self.Q} {self.ano}.'))
+                + self.print_frame(src, f'Print do painel de campanhas do Google Ads, {self.Q} {self.ano}', g.get('legenda', f'Painel de campanhas do Google Ads, {self.Q} {self.ano}.')))
         self.sec('white vfill', 'Google Ads no quarter', body)
 
     def canal_otimizacao(self, o):
@@ -398,6 +418,38 @@ class Deck:
                 + self.print_frame(src, f'Painel de otimização de campanhas do {self.Q}', f'Painel de otimização de campanhas do {self.Q}. Clique na imagem para abrir o relatório completo.',
                                    'min(58vh,540px)', o.get('link')))
         self.sec('white vfill', 'Campanhas por volume de qualificação', body)
+
+    def canal_qualificacao(self, o, plataforma):
+        # print da aba Geral do /otimizacao-campanhas (qualificado x desqualificado x em aberto por campanha)
+        src = self.asset(o.get('print'), f'print-qualificacao-{plataforma.split()[0].lower()}.png')
+        titulo = o.get('titulo', f'Quais campanhas do {plataforma} mais qualificam')
+        legenda = o.get('legenda', f'Painel de otimização de campanhas, {plataforma}.') + (' Clique na imagem para abrir o relatório completo.' if o.get('link') else '')
+        body = (self.eyebrow(f'{plataforma} · {o.get("periodo", self.Q + " " + str(self.ano))} · Otimização de campanhas') + self.h2(titulo, 40, 14)
+                + self.print_frame(src, f'Painel de qualificação por campanha, {plataforma}', legenda, o.get('altura_print', 'min(46vh,420px)'), o.get('link'))
+                + ''.join(self.callout(c, 10) for c in o.get('callouts', [])))
+        self.sec('white vfill', titulo, body)
+
+    def canal_criativos(self, o):
+        # top criativos por MQL (cruzamento CRM x mídia); itens: nome, campanha, imagem|texto, invest, leads, mql, sql, vendas, impressoes, cliques
+        cards = ''
+        for i, c in enumerate(o['itens'], 1):
+            src = self.asset(c.get('imagem'), f'criativo-{i}' + os.path.splitext(c.get('imagem') or '.jpg')[1]) if c.get('imagem') else None
+            vis = (f'<img src="{src}" alt="{esc(c["nome"])}" style="max-height:100%;max-width:100%;object-fit:contain;display:block;margin:0 auto">' if src else
+                   f'<div style="color:#fff;padding:22px;font-size:15px;line-height:1.45;text-align:left"><div style="font-size:30px;margin-bottom:10px">▶</div>'
+                   f'<b>Vídeo</b> · {esc(c.get("texto", ""))}<div style="margin-top:10px;font-size:12px;opacity:.6">Capa do vídeo indisponível no NEKT</div></div>')
+            cmql = c['invest'] / c['mql'] if c['mql'] else 0; ctr = c['cliques'] / c['impressoes'] * 100 if c.get('impressoes') else 0
+            mets = [('Investimento', brl(c['invest'])), ('Leads', f(c['leads'])), ('MQL', f(c['mql'])), ('Custo/MQL', brl(cmql, 2)),
+                    ('Lead → MQL', pct(c['mql'] / c['leads'] * 100, 1)), ('SQL', f(c['sql'])), ('Vendas', f(c['vendas'])), ('CTR', pct(ctr))]
+            grid = ''.join(f'<div><div class="metric-label" style="margin:0;font-size:11px">{a}</div><div style="font-weight:700;font-size:19px">{b}</div></div>' for a, b in mets)
+            cards += (f'<div class="card" style="padding:16px 18px;display:flex;flex-direction:column;gap:12px">'
+                      f'<div style="height:300px;background:#111;border-radius:12px;display:flex;align-items:center;justify-content:center;overflow:hidden">{vis}</div>'
+                      f'<div><div style="font-size:12px;color:var(--v4-red);font-weight:700;letter-spacing:.06em">#{i} EM MQL</div><div style="font-weight:700;font-size:18px;line-height:1.2">{esc(c["nome"])}</div>'
+                      f'<div style="font-size:13px;color:var(--ink-soft)">{esc(c["campanha"])}</div></div>'
+                      f'<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px 12px">{grid}</div></div>')
+        body = (self.eyebrow(o.get('eyebrow', f'Meta Ads · {self.Q} {self.ano} · Criativos')) + self.h2(o['titulo'], 40, 14)
+                + f'<div style="display:grid;grid-template-columns:repeat({len(o["itens"])},1fr);gap:18px;margin-top:6px">{cards}</div>'
+                + (self.note(o['fonte'], 10) if o.get('fonte') else ''))
+        self.sec('white vfill', o['titulo'], body)
 
     def canal_meta(self, m):
         ma = m.get('anterior', {}); R = self.R
@@ -408,9 +460,9 @@ class Deck:
               self.kpi('Peso no investimento', pct(m['investimento'] / R['investimento'] * 100, 1), f'{pct(m["leads"] / R["leads"] * 100, 1)} dos leads')]
         src = self.asset(m.get('print'), 'print-meta-campanhas.png')
         logo = read('logo-meta.svg.html')
-        body = (self.eyebrow(f'Meta Ads · {self.Q} {self.ano} · Growth Pack') + f'<h2 style="margin-top:14px;max-width:1380px">{logo}Meta Ads no quarter</h2>'
+        body = (self.eyebrow(f'Meta Ads · {self.Q} {self.ano}') + f'<h2 style="margin-top:14px;max-width:1380px">{logo}Meta Ads no quarter</h2>'
                 + f'<div style="margin-top:6px"><div class="fx-kpis" style="grid-template-columns:repeat(4,1fr)">{"".join(ks)}</div></div>'
-                + self.print_frame(src, f'Print do Gerenciador de Anúncios do Meta, {self.Q} {self.ano}', f'Gerenciador de Anúncios do Meta, {self.q["periodo"]}.', full=True))
+                + self.print_frame(src, f'Print do Gerenciador de Anúncios do Meta, {self.Q} {self.ano}', m.get('legenda', f'Gerenciador de Anúncios do Meta, {self.q["periodo"]}.'), full=True))
         self.sec('vfill', 'Meta Ads no quarter', body)
 
     # -------------------------------------------------------------- 17-19. objetivos
@@ -489,7 +541,7 @@ class Deck:
 
     # -------------------------------------------------------------- planos de ação
     def plano(self, k, p):
-        tipo = p.get('tipo', '5w'); eb = self.eyebrow(f'Planos de Ação {self.QN} · Plano {k} · {esc(p.get("tema", ""))}')
+        tipo = p['tipo']; eb = self.eyebrow(f'Planos de Ação {self.QN} · Plano {k} · {esc(p.get("tema", ""))}')
         if tipo == 'livre':
             body = eb + self.h2(p['titulo'], p.get('tamanho_titulo', 40)) + p['html']
         else:
@@ -504,6 +556,76 @@ class Deck:
                 right, grid = '', '1fr'
             body = eb + self.h2(p['titulo'], p.get('tamanho_titulo', 34)) + f'<div style="display:grid;grid-template-columns:{grid};gap:24px;margin-top:12px;align-items:center"><div class="card" style="padding:6px 22px">{rows}</div>{right}</div>'
         self.sec('white vfill', p.get('data_title', f'Plano de ação {k}' + (f': {p["slide"]}' if p.get('slide') else '')), body)
+
+    # -------------------------------------------------------------- planos de ação: formato "acao" (padrão)
+    def planos_visao_geral(self, planos, vg):
+        """Cards com a etapa do funil que cada plano ataca + cronograma do próximo quarter."""
+        cols = ''
+        for p in planos:
+            c = p['card']; k = p['plano']
+            arrow = f'<span class="arr">→</span>{c["para"]}' if c.get('para') else ''
+            tag = f'<span class="pa-tag">{esc(c["tag"])}</span>' if c.get('tag') else ''
+            cols += (f'<div class="pa-col"><div class="pa-stage"><div class="sl">Ataca: {esc(c["ataca"])}</div><div class="sv">{c["de"]}{arrow}<small>{esc(c.get("unidade", ""))}</small></div></div>'
+                     f'<div class="card"><div class="pa-num">PLANO {k:02d}</div>{tag}<h3>{esc(c["titulo"])}</h3><p>{c["descricao"]}</p><span class="pa-owner">{esc(c["responsavel"])}</span></div></div>')
+        cr = vg.get('cronograma', {}); per = cr.get('periodos', [])
+        gantt = ''
+        if per:
+            n = sum(x['colunas'] for x in per); col = 2
+            gantt = f'<div class="pa-gantt" style="grid-template-columns:230px repeat({n},1fr)"><div></div>'
+            for x in per:
+                gantt += f'<div class="gh" style="grid-column:{col} / span {x["colunas"]}">{esc(x["nome"])}</div>'; col += x['colunas']
+            for p in planos:
+                gantt += f'<div class="gl" style="grid-column:1">{p["plano"]:02d} · {esc(p.get("cronograma_nome", p["card"]["titulo"]))}</div>'
+                for b in p.get('cronograma', []):  # [coluna inicial (1..n), quantas colunas, texto, "forte"|"leve"]
+                    gantt += f'<div class="gb{"" if b[3] == "forte" else " soft"}" style="grid-column:{b[0] + 1} / span {b[1]}">{esc(b[2])}</div>'
+            gantt += '</div>'
+        n = len(planos)
+        titulo = vg.get('titulo', f'{n} frentes para o {self.QN}')
+        body = (self.eyebrow(f'Planos de ação · {self.QN} {self.q.get("proximo_ano", self.ano)} · cada frente ataca uma etapa do funil')
+                + f'<h2 style="margin-top:12px;font-size:42px">{esc(titulo)}</h2>'
+                + f'<div class="pa-grid" style="grid-template-columns:repeat({n},1fr)">{cols}</div>{gantt}')
+        self.sec('white vfill', f'Planos de Ação {self.QN}: visão geral', body)
+
+    def plano_acao(self, k, p):
+        """Slide do plano: Por que (card escuro com número, barra e fatos) + Como vamos fazer + indicador/responsável/quando."""
+        w = p['porque']
+        why = f'<span class="wl">Por que</span><div class="wn">{w["numero"]} <small>{esc(w["rotulo"])}</small></div>'
+        if w.get('barra'):
+            b = w['barra']; mx = b.get('max') or max(b['atual'], b['meta'])
+            why += (f'<div class="pa-meter"><i style="width:{min(b["atual"] / mx, 1) * 100:.1f}%"></i><b style="left:{min(b["meta"] / mx, 1) * 100:.1f}%;margin-left:-3px"></b></div>'
+                    f'<div class="pa-meter-l"><span>{esc(b["rotulo_atual"])}</span><span>{esc(b["rotulo_meta"])}</span></div>')
+        why += f'<div class="wd">{w["texto"]}</div>'
+        if w.get('fatos'):
+            why += '<div class="pa-facts">' + ''.join(f'<div class="pa-fact">{icon(i)}<div>{t}</div></div>' for i, t in w['fatos']) + '</div>'
+        right = ''
+        if p.get('alavancas'):
+            a = p['alavancas']
+            right += f'<div class="pa-steps-t">{esc(a.get("titulo", "O que olhamos"))}</div><div class="pa-levers">' + ''.join(f'<span class="pa-lever">{icon(i)}{esc(t)}</span>' for i, t in a['itens']) + '</div>'
+        if p.get('blocos'):
+            bl = p['blocos']
+            right += f'<div class="pa-steps-t">{esc(bl["titulo"])}</div><div class="pa-split">' + ''.join(
+                f'<div class="card"><h4>{icon(x["icone"])}{esc(x["titulo"])}</h4><ul>' + ''.join(f'<li>{li}</li>' for li in x['itens']) + '</ul></div>' for x in bl['itens']) + '</div>'
+        if p.get('passos'):
+            g = ' grid2' if p.get('passos_colunas') == 2 or p.get('print') else ''
+            right += f'<div class="pa-steps-t">Como vamos fazer</div><div class="pa-steps{g}">' + ''.join(
+                f'<div class="pa-step"><div class="n">{i}</div><div><strong>{esc(a)}</strong><span>{b}</span></div></div>' for i, (a, b) in enumerate(p['passos'], 1)) + '</div>'
+        if p.get('print'):
+            pr = p['print']; src = self.asset(pr.get('arquivo'))
+            if src:
+                lk = pr.get('link')
+                shot = f'<img src="{src}" alt="{esc(pr.get("titulo", ""))}">'
+                shot = f'<a class="shot" href="{lk}" target="_blank" rel="noopener">{shot}</a>' if lk else f'<div class="shot">{shot}</div>'
+                btn = f'<a class="pa-btn" href="{lk}" target="_blank" rel="noopener">{icon("link")}{esc(pr.get("botao", "Abrir"))}</a>' if lk else ''
+                right += f'<div class="pa-steps-t">{esc(pr.get("titulo", ""))}</div><div class="pa-print">{shot}<div class="side"><p>{pr.get("texto", "")}</p>{btn}</div></div>'
+            else:
+                right += '<div class="pending-banner"><strong>Print a inserir</strong></div>'
+        right += (f'<div class="pa-meta"><div><span class="ml">Indicador de sucesso</span><span class="mv">{p["indicador"]}</span></div>'
+                  f'<div><span class="ml">Responsável</span><span class="mv">{esc(p["responsavel"])}</span></div>'
+                  f'<div><span class="ml">Quando</span><span class="mv">{esc(p["quando"])}</span></div></div>')
+        body = (self.eyebrow(f'Plano de ação {k:02d} · {self.QN} {self.q.get("proximo_ano", self.ano)} · {esc(p.get("tema", ""))}')
+                + f'<div class="pa-head"><div class="big">{k:02d}</div><h2>{esc(p["titulo"])}</h2></div>'
+                + f'<div class="pa-body"><div class="pa-why">{why}</div><div class="pa-right">{right}</div></div>')
+        self.sec('white vfill', f'Plano {k:02d}: {p["titulo"]}', body)
 
     # -------------------------------------------------------------- fechamento
     def colli_conecta(self):
@@ -540,14 +662,21 @@ class Deck:
         cn = [n for n, k in (('Google Ads', 'google'), ('Meta Ads', 'meta')) if k in D.get('canais', {})]
         if cn: subs.append(' e '.join(cn))
         self.capa(); self.menu(1, 'Resultados', subs, 'Sumário')
-        self.funil_quarter(); self.proj_real(); self.gargalo(); self.breakeven_realizado()
+        pc = D.get('parcial')  # posicao: 'inicio' (antes do funil do quarter) ou 'depois_do_gargalo'
+        if pc and pc.get('posicao', 'inicio') == 'inicio': self.parcial(pc)
+        self.funil_quarter(); self.proj_real(); self.gargalo()
+        if pc and pc.get('posicao') == 'depois_do_gargalo': self.parcial(pc)
+        if D.get('breakeven', {}).get('slide_realizado', True): self.breakeven_realizado()  # false tira o slide
         for k, fn in [('margem', self.analise_margem), ('concentracao', self.analise_concentracao), ('recompra', self.analise_recompra),
                       ('ciclo_mensal', self.analise_ciclo_mensal), ('ciclo_quarter', self.analise_ciclo_quarter), ('motivos', self.analise_motivos)]:
             if k in an: fn(an[k])
         C = D.get('canais', {})
         if 'google' in C: self.canal_google(C['google'])
         if 'otimizacao' in C: self.canal_otimizacao(C['otimizacao'])
+        if 'qualificacao_google' in C: self.canal_qualificacao(C['qualificacao_google'], 'Google Ads')
         if 'meta' in C: self.canal_meta(C['meta'])
+        if 'criativos_meta' in C: self.canal_criativos(C['criativos_meta'])
+        if 'qualificacao_meta' in C: self.canal_qualificacao(C['qualificacao_meta'], 'Meta Ads')
         self.menu(2, 'Objetivos', ['O que bateu e o que ficou devendo', f'Objetivo SMART e projeção do {self.QN}'])
         self.bateu()
         if self.N: self.smart(); self.projecao()
@@ -557,9 +686,13 @@ class Deck:
             self.menu(4, 'Entregas', []); self.entregas(D['entregas'])
         self.menu(5, f'Planos de Ação {self.QN}', [p['titulo_menu'] for p in D.get('planos', []) if p.get('titulo_menu')])
         k = 0
-        for p in D.get('planos', []):  # slides do mesmo plano repetem o mesmo "plano": n
-            k = p.get('plano', k + 1)
-            self.plano(k, p)
+        for p in D.get('planos', []):  # numera; slides do mesmo plano repetem o mesmo "plano": n
+            k = p.setdefault('plano', k + 1)
+        acao = [p for p in D.get('planos', []) if p.get('tipo', 'acao') == 'acao']
+        if acao and D.get('planos_visao_geral', {}).get('mostrar', True): self.planos_visao_geral(acao, D.get('planos_visao_geral', {}))  # mostrar: false tira o slide
+        for p in D.get('planos', []):
+            if p.get('tipo', 'acao') == 'acao': self.plano_acao(p['plano'], p)
+            else: self.plano(p['plano'], p)
         self.colli_conecta(); self.csat()
         for a in ('colli-red.png', 'colli-white.png'):
             shutil.copy(os.path.join(FIX, a), os.path.join(self.out, 'assets', a))

@@ -1,6 +1,6 @@
 ---
 name: checkin-ropre-quarter
-description: Monta o check-in de quarter (ROPRE do quarter) de qualquer cliente em HTML, a partir das fontes de dados do projeto, e publica no Vercel. Antes de montar, pede o checklist de dados (guarda-rails). Estrutura padrão — capa, sumário, 01 Resultados (funil do quarter, Projetado x Realizado, Onde o funil quebrou com a ponte de vendas, Breakeven realizado com print, análises opcionais de vendas e leads, Google Ads e Meta Ads com print), 02 Objetivos (o que bateu e o que ficou devendo, SMART, projeção com print), 03 Premissas e riscos (opcional), 04 Entregas, 05 Planos de Ação do próximo quarter na narrativa que o usuário trouxer, Colli Conecta no penúltimo slide e QR da pesquisa CSAT no último. Gera o deck por um script (build_deck.py) a partir de um dados.json. Use quando pedirem "check-in de quarter", "ROPRE do quarter", "hopper do quarter", "apresentação do quarter", "check-in trimestral" ou "monta o check-in do Q<n>" de um cliente. Projeto com menos dados recebe um deck mais enxuto, no mesmo formato. Check-in MENSAL não é aqui (usa apresentacoes-em-html, formato V2).
+description: Monta o check-in de quarter (ROPRE do quarter) de qualquer cliente em HTML, a partir das fontes de dados do projeto, e publica no Vercel. Antes de montar, pede o checklist de dados (guarda-rails). Estrutura padrão — capa, sumário, 01 Resultados (funil do quarter, Projetado x Realizado, Onde o funil quebrou com a ponte de vendas, Breakeven realizado com print, análises opcionais de vendas e leads, Google Ads e Meta Ads com print), 02 Objetivos (o que bateu e o que ficou devendo, SMART, projeção com print), 03 Premissas e riscos (opcional), 04 Entregas, 05 Planos de Ação do próximo quarter (visão geral com cronograma + um slide por plano: Por que com número, Como vamos fazer, indicador, responsável e prazo), Colli Conecta no penúltimo slide e QR da pesquisa CSAT no último. Gera o deck por um script (build_deck.py) a partir de um dados.json. Use quando pedirem "check-in de quarter", "ROPRE do quarter", "hopper do quarter", "apresentação do quarter", "check-in trimestral" ou "monta o check-in do Q<n>" de um cliente. Projeto com menos dados recebe um deck mais enxuto, no mesmo formato. Check-in MENSAL não é aqui (usa apresentacoes-em-html, formato V2).
 ---
 
 # Check-in de quarter (ROPRE do quarter)
@@ -33,7 +33,7 @@ itens **obrigatórios** estiverem respondidos. Os opcionais que faltarem viram s
 | 6 | Print da aba "Breakeven - Realizado" e link da aba | usuário manda o print | Breakeven realizado |
 | 7 | Print da projeção do próximo quarter e link da aba | usuário manda o print | Projeção (mesmo tamanho e posição sempre) |
 | 8 | Link do formulário da pesquisa CSAT do cliente (Pipefy) | check-in anterior do cliente ou usuário | último slide (QR) |
-| 9 | Planos de ação do próximo quarter e a narrativa de cada um | usuário | bloco 05 |
+| 9 | Planos de ação do próximo quarter: a narrativa de cada um, o número que justifica (etapa do funil hoje x meta), os passos, responsável e prazo; print + link se houver (ex.: planilha de acompanhamento) | usuário + deck | bloco 05 |
 
 **Quando o cliente roda o canal (obrigatório para aquele canal)**
 | # | Dado | Fonte | Slide |
@@ -82,6 +82,7 @@ percentuais da meta são calculados pelo gerador. Apagar os blocos opcionais que
 | `premissas` | não | `premissas`, `riscos` |
 | `entregas` | recomendado | `categorias` (`nome`, `icone`, `n`, `itens`), `destaques` |
 | `planos` | sim | lista de slides (ver seção 4) |
+| `planos_visao_geral` | sim com `"acao"` | `titulo` + `cronograma.periodos` (ver seção 4) |
 | `textos` | não | sobrescreve frases automáticas: `gargalo_leads`, `gargalo_lm`, `gargalo_ms`, `gargalo_sv`, `gargalo_conclusao`, `proj_real_fecho` |
 | `csat_url` | sim | link do Pipefy do cliente (ver seção 5) |
 
@@ -107,7 +108,8 @@ sale, search, message, bolt, trend, swap, alert, clock, filter, globe, link, spa
 5. **Onde o funil quebrou e quanto precisamos melhorar** — o slide mais importante do deck:
    - 4 cards: VOLUME DE ENTRADA (leads x projetado), GARGALO PRINCIPAL (borda vermelha, a taxa que mais tirou
      vendas), SEGUNDA FRENTE e PONTO POSITIVO (verde), cada um com o gap em p.p., o equivalente em volume e a régua
-     do próximo quarter. A ordem sai da ponte, não de opinião.
+     do próximo quarter. **Os cards ficam sempre na ordem do funil** (Leads → Lead→MQL → MQL→SQL → SQL→Venda, igual à
+     ponte); só o rótulo (gargalo principal, segunda frente) sai do impacto na ponte, não de opinião.
    - **Ponte de vendas**: Projetado → Menos leads → Lead→MQL → MQL→SQL → SQL→Venda → Realizado, por substituição
      sequencial (a soma dos efeitos fecha exatamente projetado → realizado). Vermelho tirou vendas, verde somou.
    - Callout com a conclusão: onde quebrou primeiro, quanto do déficit de MQL veio de volume e quanto de taxa, e
@@ -149,18 +151,53 @@ que de fato foi feito antes de publicar; o total do título é a soma das catego
 
 ---
 
-## 4. Planos de ação: na narrativa que o usuário trouxer
+## 4. Planos de ação: formato padrão "acao" (aprovado no Q4 2026)
 
-Perguntar quais planos entram e a história de cada um; com ou sem proposta comercial. Cada item de `planos` vira um
-slide; slides do mesmo plano repetem o mesmo `"plano": n`. Dois tipos:
+**Sempre** neste formato, salvo pedido explícito de outro. Referência visual: o exemplo em
+`assets/exemplo/dados-exemplo.json` (tipo "acao"). Perguntar quais planos entram e a história de cada um,
+e montar a partir dos números que o próprio deck já tem (taxas do funil, motivos de perda, campanhas).
 
-- **`"tipo": "5w"`** (padrão): `titulo`, `tema`, `linhas` = [Por quê, O quê, Como, Quem, Quando] e, se houver,
+O bloco 05 sai assim:
+1. **Divisor "Planos de Ação Q<n>"** (menu, automático).
+2. **Visão geral** (automática quando há planos `"acao"`): "<N> frentes para destravar o Q<n>". Um card por plano,
+   com a etapa do funil que ele ataca (hoje → meta) em cima, e o cronograma do quarter embaixo (barra leve =
+   preparação, barra forte = execução).
+3. **Um slide por plano, sempre.** Nunca juntar dois planos no mesmo slide. Se o usuário citar várias ações num
+   mesmo parágrafo (ex.: "diagnóstico comercial + POPs + mais gente no time"), cada uma vira um plano. O slide tem:
+   - título "<nº grande> <frase de ação>: <o porquê/resultado>", em 1 linha (encurtar até caber);
+   - à esquerda, o card escuro **Por que**: número grande + rótulo, barra hoje x meta quando for taxa ou volume com
+     meta, 1 frase de contexto e 1 ou 2 fatos com dado do deck;
+   - à direita, conforme o plano: `alavancas` (pílulas do que olhamos), `blocos` (2 cards com o que a frente
+     cobre), `passos` ("Como vamos fazer", 3 a 5 passos numerados) e `print` (print + texto + botão com link: o
+     print também abre o link). Com print, os passos viram grade 2x2;
+   - rodapé com **Indicador de sucesso · Responsável · Quando**.
+
+Campos de cada plano `"tipo": "acao"` (padrão quando `tipo` é omitido):
+- `plano`, `tema` (eyebrow), `titulo_menu`, `titulo`.
+- `card`: `ataca` (etapa, ex. "Lead → MQL"), `de`, `para` (opcional: sem ele mostra só o número), `unidade`,
+  `titulo`, `descricao`, `responsavel`, `tag` (opcional, ex. "Em andamento").
+- `cronograma_nome` e `cronograma`: lista de `[coluna inicial, nº de colunas, texto, "leve"|"forte"]`, nas colunas de
+  `planos_visao_geral.cronograma.periodos` (ex.: Fim de outubro 2 + Novembro 4 + Dezembro 4 = 10 colunas).
+- `porque`: `numero`, `rotulo`, `barra` (`atual`, `meta`, `max` opcional, `rotulo_atual`, `rotulo_meta`), `texto`,
+  `fatos` = `[[ícone, html]]`.
+- `alavancas` = `{titulo, itens: [[ícone, texto]]}`, `blocos` = `{titulo, itens: [{icone, titulo, itens: [html]}]}`,
+  `passos` = `[[título, descrição]]`, `print` = `{arquivo, link, titulo, texto, botao}`.
+- `indicador`, `responsavel`, `quando`.
+Ver `assets/exemplo/dados-exemplo.json`.
+
+Regras de conteúdo: todo número do "Por que" sai do próprio deck ou das fontes do checklist (nunca inventar);
+prazos e responsáveis que não vieram do usuário são proposta e precisam ser avisados na entrega; responsável
+interno da Colli&Co aparece pelo nome que está nos arquivos do cliente. Print com dados de lead em link público:
+avisar o usuário.
+
+Outros tipos, só quando pedirem ou quando o plano for uma proposta comercial que não cabe no formato:
+- **`"tipo": "5w"`**: `titulo`, `tema`, `linhas` = [Por quê, O quê, Como, Quem, Quando] e, se houver,
   `print` + `legenda` + `link` à direita.
 - **`"tipo": "livre"`**: `titulo`, `tema` e `html` com o corpo do slide montado para a narrativa, usando os
   componentes do motor (`card`, `callout`, `pa-row`, `cx-flow`/`cx-step`, `cx-card`, `deliver-grid`/`deliver-card`,
   `tick-list`, `data-table`, `big-number`, `status-pill`, `goal-row`).
 
-Sequências que já funcionaram e servem de modelo:
+Sequências para slides `"livre"` que já funcionaram e servem de modelo:
 - **Problema → solução → valor → proposta** (ex.: implantar uma ferramenta): Contexto (fluxo atual em etapas,
   4 cards de impacto, onde o processo se perde) → Solução (fluxo novo + tabela "Hoje x Com a solução" + o que passa a
   ser visível) → Ancoragem (linhas de valor gerado por ano + total + callout) → Proposta (entregáveis + card de
