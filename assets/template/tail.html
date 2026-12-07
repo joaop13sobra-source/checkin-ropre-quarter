@@ -78,6 +78,7 @@
         current === 0 || current === slides.length - 1 ? "0" : "1";
       document.title =
         `${number} | ${activeSlide.dataset.title || "Apresentação"}`;
+      try { history.replaceState(null, "", `#${current + 1}`); } catch (e) {}
     }
 
     prevBtn.addEventListener("click", () => goTo(current - 1));
@@ -110,8 +111,12 @@
       touchStartX = null;
     }, { passive: true });
 
+    const slideDoHash = () => (parseInt(location.hash.slice(1), 10) || 1) - 1;
+    window.addEventListener("hashchange", () => {
+      if (slideDoHash() !== current) goTo(slideDoHash());
+    });
     fitDeck();
-    goTo(0);
+    goTo(slideDoHash());
   </script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 ---
 name: checkin-ropre-quarter
-description: Monta o check-in de quarter (ROPRE do quarter) de qualquer cliente em HTML, a partir das fontes de dados do projeto, e publica no Vercel. Antes de montar, pede o checklist de dados (guarda-rails). Estrutura padrão — capa, sumário, 01 Resultados (funil do quarter, Projetado x Realizado, Onde o funil quebrou com a ponte de vendas, Breakeven realizado com print, análises opcionais de vendas e leads, Google Ads e Meta Ads com print), 02 Objetivos (o que bateu e o que ficou devendo, SMART, projeção com print), 03 Premissas e riscos (opcional), 04 Entregas, 05 Planos de Ação do próximo quarter (visão geral com cronograma + um slide por plano: Por que com número, Como vamos fazer, indicador, responsável e prazo), Colli Conecta no penúltimo slide e QR da pesquisa CSAT no último. Gera o deck por um script (build_deck.py) a partir de um dados.json. Use quando pedirem "check-in de quarter", "ROPRE do quarter", "hopper do quarter", "apresentação do quarter", "check-in trimestral" ou "monta o check-in do Q<n>" de um cliente. Projeto com menos dados recebe um deck mais enxuto, no mesmo formato. Check-in MENSAL não é aqui (usa apresentacoes-em-html, formato V2).
+description: Monta o check-in de quarter (ROPRE do quarter) de qualquer cliente em HTML, a partir das fontes de dados do projeto, e publica no Vercel. Antes de montar, pede o checklist de dados (guarda-rails). Estrutura padrão — capa, sumário, 01 Resultados (funil do quarter, Projetado x Realizado, Onde o funil quebrou com a ponte de vendas, Breakeven realizado com print, análises opcionais de vendas e leads, Google Ads e Meta Ads com print), 02 Objetivos (o que bateu e o que ficou devendo, SMART, projeção com print), 03 Premissas e riscos (opcional), 04 Entregas, 05 Planos de Ação do próximo quarter (visão geral com cronograma + um slide por plano: Por que com número, Como vamos fazer, indicador, responsável e prazo), Colli Conecta no penúltimo slide e QR da pesquisa CSAT no último. Gera o deck por um script (build_deck.py) a partir de um dados.json. Use quando pedirem "check-in de quarter", "ROPRE do quarter", "hopper do quarter", "apresentação do quarter", "check-in trimestral" ou "monta o check-in do Q<n>" de um cliente. Projeto com menos dados recebe um deck mais enxuto, no mesmo formato. Check-in MENSAL não é aqui (usa apresentacoes-em-html, formato V2). Também monta deck livre no mesmo visual (aprovação de estrutura de campanha, semanas da E.E., diagnóstico, proposta) com o playbook visual: celulares, funil, tiers, planilha, linha do tempo e divisores com fotos do cliente.
 ---
 
 # Check-in de quarter (ROPRE do quarter)
@@ -12,7 +12,8 @@ Cada projeto tem suas particularidades: blocos sem dado simplesmente não geram 
 
 A narrativa é sempre a mesma: **resultado do quarter → onde travou → por quê → o que bateu → meta do próximo
 quarter → o que entregamos → o que vamos fazer**. Cada slide responde a uma pergunta só, com um título que já é a
-conclusão ("Uma venda concentra 37% do faturamento", "A receita aumentou, mas a margem ops caiu"), não o nome da métrica.
+conclusão enxuta ("Uma venda concentra 37% do faturamento", "A receita aumentou, mas a margem ops caiu"), não o nome da métrica
+e nunca uma redação (ver regra de títulos na seção 7).
 
 ---
 
@@ -151,6 +152,15 @@ que de fato foi feito antes de publicar; o total do título é a soma das catego
 
 ---
 
+## 3b. Slide de projeção / break-even: sempre neste formato (aprovado em dez/2026, check-in do ano de um cliente)
+
+- Modelo é o slide de break-even de um check-in de quarter anterior: **cards à esquerda** (um por taxa do funil, com ▲/▼ e a diferença contra o período anterior) e, à direita, o **print real da planilha de Break-even**, com a formatação original. Nada de tabela redesenhada em HTML.
+- O print é **clicável**: `<a href="…/edit#gid=<gid da aba>" target="_blank">` em volta da imagem, abrindo a planilha.
+- Print real: `scripts/sheet_print.py <spreadsheetId> <gid> A1:N33 saida.png` (Google exporta o PDF do intervalo, vira PNG recortado).
+- Aba nova de projeção (ex.: "Breakeven 2027"): **duplicar a aba de break-even do ano anterior** e só escrever valores; só copiar formato (`copyPaste PASTE_FORMAT`), nunca pintar à mão (as linhas de taxa 8, 12 e 16 são roxas com texto branco; metas amarelas). Linhas de contagem (leads, MQL, SQL, clientes) com formato `#,##0`.
+- **Aquisição e recorrência em linhas separadas** ("Valor de Venda: Aquisição" e "Valor de Venda: Recorrência"), somadas na linha "Valor de Venda no mês".
+- **Nada constante:** verba de mídia real do cliente; leads, SQL e vendas oscilam mês a mês (sazonalidade do ano anterior), e a taxa lead→MQL segue uma curva (ponto de partida = último mês real, sobe até o pico, cai no 2º semestre). Conferir: recorrência costuma ser maior que a aquisição, e a aquisição do 1º mês não pode ser muito acima da do mesmo mês do ano anterior.
+
 ## 4. Planos de ação: formato padrão "acao" (aprovado no Q4 2026)
 
 **Sempre** neste formato, salvo pedido explícito de outro. Referência visual: o exemplo em
@@ -164,7 +174,7 @@ O bloco 05 sai assim:
    preparação, barra forte = execução).
 3. **Um slide por plano, sempre.** Nunca juntar dois planos no mesmo slide. Se o usuário citar várias ações num
    mesmo parágrafo (ex.: "diagnóstico comercial + POPs + mais gente no time"), cada uma vira um plano. O slide tem:
-   - título "<nº grande> <frase de ação>: <o porquê/resultado>", em 1 linha (encurtar até caber);
+   - título curto: "<nº grande> <frase de ação>", em 1 linha, sem o porquê (o porquê vai no card **Por que**);
    - à esquerda, o card escuro **Por que**: número grande + rótulo, barra hoje x meta quando for taxa ou volume com
      meta, 1 frase de contexto e 1 ou 2 fatos com dado do deck;
    - à direita, conforme o plano: `alavancas` (pílulas do que olhamos), `blocos` (2 cards com o que a frente
@@ -242,6 +252,14 @@ https://app.pipefy.com/public/form/dUzDZw_-?&selecione_o_cliente_database=<ID_CL
    Inseriu ou removeu slide? Avisar que a numeração andou.
 
 ## 7. Regras de estilo (pedidos que já vieram do usuário)
+- O deck grava o slide atual no endereço (`#5`) e abre nele ao recarregar; o motor já faz isso (assets/template/tail.html), então link com `#<nº>` leva direto ao slide.
+- **Títulos curtos e de efeito (regra dura, pedido do usuário em 04/12/2026).** Título é frase de efeito, rápida e enxuta:
+  no máximo ~8 palavras e 1 linha, com 1 número no máximo, sem ponto-e-vírgula, dois-pontos longos nem lista de
+  meses ou canais. Nunca montar redação nem juntar duas conclusões no mesmo título; o detalhe vai pra tabela, card
+  ou legenda. Sem frase de efeito boa, usar um título descritivo normal ("Funil de mídia paga", "Vendas por canal").
+  Para achar a frase, pensar em copy de criativo: verbo forte, contraste, número que dói ("Abril sozinho
+  faturou 37% do ano", "Menos leads, menos qualificados"). Vale pra todo slide de conteúdo, inclusive os de dados
+  mês a mês, os de campanha e os do plano de ação.
 - Título é conclusão. Sem parágrafo de "leitura" embaixo de gráfico ou print que já fala sozinho.
 - Fonte só onde for indispensável (Breakeven, estimativas); nada de nota longa.
 - "V4" no texto dos slides; a logo do rodapé é a Colli&Co do motor.
@@ -250,11 +268,37 @@ https://app.pipefy.com/public/form/dUzDZw_-?&selecione_o_cliente_database=<ID_CL
 - Removeu item de uma lista com contador (entregas)? Recalcular o número e o título.
 - Mudou a ordem de canais num slide? O título acompanha a mesma ordem.
 
+## 9. Deck livre no mesmo visual (playbook visual)
+Para deck que não é check-in de quarter (aprovação de estrutura de campanha, semanas da E.E., diagnóstico, proposta),
+seguir `references/playbook-visual.md`: explicar com desenho (celulares, funil em trapézios, escada de valor, pirâmide
+de tiers, organograma, mockup de planilha, linha do tempo, divisores com fotos reais do cliente), sem azul (exceto o
+mockup da busca do Google). Componentes prontos em `scripts/visual_kit.py`; molde em `assets/exemplo/deck-visual-exemplo.py`.
+O gerador do deck fica na pasta do cliente. Não pedir o checklist da seção 1 nesse caso.
+
+**Deck didático** (explicar um conceito para cliente ou leigo: funil, Lead/MQL/SQL, métricas, BowTie, arquitetura de
+receita, regras de contagem, recorrência): seguir `references/playbook-deck-didatico.md`. Estrutura de 16 slides,
+funil em trapézios com setas para as definições, funil numérico escuro com chaves de taxa e etiquetas de custo,
+BowTie, analogia da loja e cartões de métrica (fórmula, frase simples, analogia, conta). Molde:
+`scripts/deck_didatico_exemplo.py` (gera `assets/didatico/exemplo-como-funciona-o-funil.html`).
+
+## 3c. Retrospectiva do ano + projeção do ano seguinte
+Quando pedirem "retrospectiva do ano", "check-in do ano" ou "projeção/break-even do próximo ano": seguir `references/playbook-retrospectiva-ano.md`
+(estrutura em 5 blocos, regras de dado, modelo de projeção com recompra por frequência, sazonalidade, slides de break-even com print clicável,
+qualificação por semestre, plano de mídia no formato do Growth Pack, seletor de verba e novos canais). Molde com scripts reais em `assets/retrospectiva-ano/`.
+
 ## 8. Arquivos
+- `references/playbook-retrospectiva-ano.md` + `assets/retrospectiva-ano/`: deck da retrospectiva do ano e projeção (dez/2026), scripts-molde e logos dos canais.
+- `scripts/sheet_print.py`: print real de um intervalo do Google Sheets (para o slide de break-even).
 - `scripts/build_deck.py`: gerador (dados.json → deck completo).
 - `scripts/deck_tools.py`: edição por título, `ponte_vendas()`, `goal_rows()`.
 - `scripts/shot.js`: print de um slide ou de todos (`--all`).
 - `scripts/qr.js`: ler e gerar QR.
+- `scripts/visual_kit.py`: componentes visuais para deck livre (seção 9).
+- `references/playbook-visual.md`: direcionamento visual, estrutura e regras do deck livre.
+- `assets/exemplo/deck-visual-exemplo.py`: deck livre fictício com todos os componentes.
+- `references/playbook-deck-didatico.md`: estrutura, direção visual, componentes, armadilhas e QA do deck didático.
+- `scripts/deck_didatico_exemplo.py` + `scripts/deck_didatico_extra.py`: molde do deck didático (funil de vendas genérico).
+- `assets/didatico/`: motor limpo do deck didático e o exemplo gerado.
 - `assets/template/`: motor (CSS + navegação), logos de Google e Meta, Colli Conecta e slide do QR.
 - `assets/fixos/`: logos Colli&Co, foto e QR do Colli Conecta.
 - `assets/exemplo/dados-exemplo.json`: cliente fictício com todos os blocos.
